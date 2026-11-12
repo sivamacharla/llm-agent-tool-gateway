@@ -1,0 +1,47 @@
+services:
+  gateway:
+    build: ./backend
+    command: ["uvicorn", "gateway.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      GATEWAY_DATABASE_PATH: /data/gateway.db
+      GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-change-me-dev-only-secret-at-least-32-bytes}
+      GATEWAY_AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:-dev-agent-secret}
+    volumes:
+      - gateway-data:/data
+    ports:
+      - "8001:8001"
+
+  agent:
+    build: ./backend
+    command: ["uvicorn", "agent.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8002"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      AGENT_GATEWAY_URL: http://gateway:8001
+      AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:-dev-agent-secret}
+      AGENT_OTEL_EXPORTER: otlp
+      AGENT_OTEL_ENDPOINT: http://jaeger:4318
+    depends_on:
+      - gateway
+      - jaeger
+    ports:
+      - "8002:8002"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - agent
+      - gateway
+    ports:
+      - "8081:80"
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+
+volumes:
+  gateway-data:

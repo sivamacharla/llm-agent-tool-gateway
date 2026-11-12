@@ -1,0 +1,17 @@
+[project]
+name = "llm-agent-tool-gateway"
+version = "1.0.0"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# B008: FastAPI's Form(...)/Header(...) defaults.
+ignore = ["B008"]
