@@ -1,0 +1,10 @@
+**
+!backend/gateway
+!backend/agent
+!backend/requirements.txt
+!frontend
+!demo
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/.env*

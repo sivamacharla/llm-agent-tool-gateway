@@ -3,6 +3,10 @@ import { api, Approval, AuditEntry, Metrics, Session, streamChat, TraceEvent } f
 
 type FinalEvent = Extract<TraceEvent, { type: "final" }>;
 
+/** Set when the public demo is built (demo/Dockerfile). Its data is shared by every visitor. */
+const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === "true";
+const KNOWN_ACTORS = ["alice", "bob", "admin", "support-agent"];
+
 interface Turn {
   id: number;
   message: string;
@@ -239,7 +243,7 @@ function AdminConsole({ session }: { session: Session }) {
                 <td>{a.customer_name}</td>
                 <td>{a.order_id}</td>
                 <td>${a.amount.toFixed(2)}</td>
-                <td className="reason">{a.reason}</td>
+                <td className="reason">{PUBLIC_DEMO ? <span className="muted">hidden: written by a visitor</span> : a.reason}</td>
                 <td><span className={`pill ${a.status === "approved" ? "good" : a.status === "rejected" ? "bad" : "warn"}`}>{a.status.replace("_", " ")}</span></td>
                 <td className="actions">
                   {a.status === "pending_approval" && (
@@ -264,7 +268,7 @@ function AdminConsole({ session }: { session: Session }) {
           {audit.map((e) => (
             <tr key={e.id}>
               <td>{new Date(e.ts * 1000).toLocaleTimeString()}</td>
-              <td>{e.actor}</td>
+              <td>{PUBLIC_DEMO && !KNOWN_ACTORS.includes(e.actor) ? "unknown user" : e.actor}</td>
               <td>{e.on_behalf_of ?? "—"}</td>
               <td><code>{e.action}</code></td>
               <td><span className={`pill ${e.outcome === "allowed" || e.outcome === "approved" ? "good" : e.outcome === "denied" || e.outcome === "rejected" ? "bad" : "warn"}`}>{e.outcome}</span></td>
@@ -274,6 +278,21 @@ function AdminConsole({ session }: { session: Session }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Says what is really running, from the server's own health report. */
+function DemoNote() {
+  const [mode, setMode] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/health").then((r) => r.json()).then((h: { mode: string }) => setMode(h.mode)).catch(() => undefined);
+  }, []);
+  return (
+    <p className="demo-note">
+      <strong>Public demo.</strong> The shop, its customers and its orders are fictional, and no money can move.{" "}
+      {mode === "openai" ? "The agent uses an OpenAI model." : mode === "offline" ? "No language model is running: a rule-based planner takes its place. The policy, the gateway and the approvals are the real code." : ""}{" "}
+      Everyone shares the same data, which is reset on every restart. Please do not enter personal information.
+    </p>
   );
 }
 
@@ -304,6 +323,7 @@ export default function App() {
           </div>
         )}
       </header>
+      {PUBLIC_DEMO && <DemoNote />}
       {!session ? (
         <div className="login">
           <h2>Sign in as a demo user</h2>
